@@ -42,34 +42,42 @@ object GeminiAnalyzer {
                     .post(bodyJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
 
-                try {
-                    client.newCall(req).execute().use { resp ->
-                        val raw = resp.body?.string().orEmpty()
-                        if (resp.isSuccessful) {
-                            val root = JSONObject(raw)
-                            val text = root.getJSONArray("candidates")
-                                .getJSONObject(0)
-                                .getJSONObject("content")
-                                .getJSONArray("parts")
-                                .getJSONObject(0)
-                                .getString("text")
-                                .trim()
-                            val cleaned = text
-                                .removePrefix("```json")
-                                .removePrefix("```")
-                                .removeSuffix("```")
-                                .trim()
-                            val parsed: Any = if (cleaned.startsWith("[")) JSONArray(cleaned) else JSONObject(cleaned)
-                            return parsed to model
-                        }
-                        lastError = "HTTP ${resp.code}: $raw"
-                        if (resp.code == 503 || resp.code == 429) {
-                            Thread.sleep(1500L * (attempt + 1))
-                            continue
-                        }
-                        if (resp.code == 404) break
-                        throw IllegalStateException(lastError)
+                  try {
+                    val resp = client.newCall(req).execute()
+                    val code: Int
+                    val raw: String
+                    val isSuccessful: Boolean
+                    try {
+                        code = resp.code
+                        isSuccessful = resp.isSuccessful
+                        raw = resp.body?.string().orEmpty()
+                    } finally {
+                        resp.close()
                     }
+                    if (isSuccessful) {
+                        val root = JSONObject(raw)
+                        val text = root.getJSONArray("candidates")
+                            .getJSONObject(0)
+                            .getJSONObject("content")
+                            .getJSONArray("parts")
+                            .getJSONObject(0)
+                            .getString("text")
+                            .trim()
+                        val cleaned = text
+                            .removePrefix("```json")
+                            .removePrefix("```")
+                            .removeSuffix("```")
+                            .trim()
+                        val parsed: Any = if (cleaned.startsWith("[")) JSONArray(cleaned) else JSONObject(cleaned)
+                        return parsed to model
+                    }
+                    lastError = "HTTP $code: $raw"
+                    if (code == 503 || code == 429) {
+                        Thread.sleep(1500L * (attempt + 1))
+                        continue
+                    }
+                    if (code == 404) break
+                    throw IllegalStateException(lastError)
                 } catch (e: Exception) {
                     lastError = e.message ?: lastError
                     if ("503" in lastError || "429" in lastError) {
