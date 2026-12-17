@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Haftalık Yapay Zeka Özetleyici</title>
+  <style>
+    :root {
+      --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#263248;
+      --text:#f1f5f9; --muted:#94a3b8; --accent:#3b82f6; --danger:#ef4444;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:14px 12px 48px; background:var(--bg); color:var(--text); font-family:sans-serif; line-height:1.5; }
+    .header { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+    .title-row { display:flex; align-items:center; gap:10px; }
+    .badge-ai { width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#3b82f6,#8b5cf6); display:grid; place-items:center; font-weight:800; }
+    h1 { margin:0; font-size:18px; }
+    .sub { margin:0; font-size:12px; color:var(--muted); }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px; display:flex; flex-direction:column; gap:8px; }
+    input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:13px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { border:1px solid transparent; border-radius:9px; padding:9px 12px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text); background:var(--surface2); flex:1; text-align:center; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-outline { background:var(--surface); border-color:var(--border); }
+    .btn:disabled { opacity:0.6; }
+    .exec { background:linear-gradient(145deg,#1e293b,#0f172a); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .exec h2 { margin:0 0 6px; font-size:14px; color:#93c5fd; }
+    .exec p { margin:0 0 10px; font-size:13px; }
+    .kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+    .kpi { background:rgba(11,17,32,.6); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+    .kpi b { font-size:16px; display:block; }
+    .kpi span { font-size:11px; color:var(--muted); }
+    .tabs, .filters { display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; padding-bottom:2px; }
+    .tab, .flt { white-space:nowrap; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-size:12px; font-weight:600; }
+    .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .flt.active { border-color:var(--accent); color:#93c5fd; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .meta { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; margin-bottom:8px; }
+    .pill { padding:2px 8px; border-radius:999px; font-weight:700; }
+    .s-hi { background:rgba(239,68,68,.2); color:#fca5a5; }
+    .s-mid { background:rgba(245,158,11,.2); color:#fcd34d; }
+    .s-lo { background:rgba(148,163,184,.2); color:#cbd5e1; }
+    .tag { background:rgba(59,130,246,.16); color:#93c5fd; }
+    .date { margin-left:auto; color:var(--muted); }
+    .card h3 { margin:0 0 8px; font-size:15px; }
+    .bullets { margin:0 0 10px; padding-left:18px; font-size:13px; color:#cbd5e1; }
+    .bullets li { margin-bottom:4px; }
+    .why { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:8px; }
+    .srcs { display:flex; flex-wrap:wrap; gap:6px; }
+    .src-a { background:var(--surface2); color:#93c5fd; text-decoration:none; padding:4px 9px; border-radius:6px; font-size:11px; border:1px solid var(--border); }
+    .watch { display:inline-block; background:var(--danger); color:#fff; text-decoration:none; padding:6px 12px; border-radius:7px; font-size:12px; font-weight:600; }
+    table { width:100%; border-collapse:collapse; background:var(--surface); border-radius:10px; overflow:hidden; font-size:12px; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    th { background:var(--surface2); }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-row">
+      <div class="badge-ai">AI</div>
+      <div>
+        <h1>Haftalık Yapay Zeka Özetleyici</h1>
+        <p class="sub">7 Web Kaynağı + 2 YouTube Kanalı &bull; Maks. 20 Haber / 5 Video</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <input id="apiKeyInput" type="password" placeholder="Gemini API Anahtarı (AIza... veya AQ...)" />
+    <div class="row">
+      <select id="modelSelect">
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
+      </select>
+      <select id="weekSelect"></select>
+    </div>
+    <button id="genBtn" class="btn btn-primary" onclick="startGenerate()">Rapor Oluştur</button>
+    <div class="row">
+      <button class="btn btn-outline" onclick="doExport('html')">HTML</button>
+      <button class="btn btn-outline" onclick="doExport('pdf')">PDF</button>
+      <button class="btn btn-outline" onclick="doExport('docx')">Word (.docx)</button>
+    </div>
+    <div id="keyStatus" class="sub"></div>
+  </div>
+
+  <div class="exec">
+    <h2>Haftanın Yönetici Özeti (Büyük Resim)</h2>
+    <p id="execText">Son 7 günün haberlerini ve YouTube özetlerini getirmek için "Rapor Oluştur" butonuna dokunun.</p>
+    <div class="kpis">
+      <div class="kpi"><b id="kNews">0</b><span>Haber (Maks 20)</span></div>
+      <div class="kpi"><b id="kVid">0</b><span>Video (Maks 5)</span></div>
+      <div class="kpi"><b id="kTools">0</b><span>AI Aracı (Maks 20)</span></div>
+      <div class="kpi"><b id="kCache">0%</b><span>Önbellek Tasarrufu</span></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button id="tabNews" class="tab active" onclick="setTab('news')">AI Haberleri</button>
+    <button id="tabVideos" class="tab" onclick="setTab('videos')">YouTube Özetleri</button>
+  </div>
+
+  <div class="filters">
+    <button class="flt active" onclick="setFilter('all', this)">Tümü</button>
+    <button class="flt" onclick="setFilter('local', this)">Yerel</button>
+    <button class="flt" onclick="setFilter('global', this)">Global</button>
+    <button class="flt" onclick="setFilter('youtube', this)">YouTube</button>
+  </div>
+
+  <div id="newsList"></div>
+  <div id="videoList" class="hidden"></div>
+
+  <div id="toolsWrap" class="hidden">
+    <h2 style="font-size:16px; margin:16px 0 8px;">Haftanın Yeni AI Araçları</h2>
+    <table>
+      <thead><tr><th>Araç</th><th>Ne İşe Yarar?</th><th>Kaynak</th></tr></thead>
+      <tbody id="toolsBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let curReport = null;
+    let curTab = "news";
+    let curFilter = "all";
+
+    const esc = (s) => String(s ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+
+    function renderWeeks(weeks) {
+      const sel = document.getElementById("weekSelect");
+      sel.innerHTML = "";
+      (weeks || []).forEach(w => {
+        const o = document.createElement("option");
+        o.value = w.week_key;
+        o.textContent = w.week_label;
+        sel.appendChild(o);
+      });
+      if (curReport) sel.value = curReport.week_key;
+    }
+
+    document.getElementById("weekSelect").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      const raw = AndroidBridge.loadWeek(e.target.value);
+      const r = JSON.parse(raw);
+      if (r.week_key) renderReport(r);
+    });
+
+    function renderReport(r) {
+      curReport = r;
+      document.getElementById("execText").textContent = r.executive_summary || "";
+      document.getElementById("kNews").textContent = r.stats?.deduplicated_news ?? 0;
+      document.getElementById("kVid").textContent = r.stats?.total_videos ?? 0;
+      document.getElementById("kTools").textContent = r.stats?.total_tools ?? 0;
+      document.getElementById("kCache").textContent = (r.stats?.api_calls_saved_pct ?? 0) + "%";
+      renderNews();
+      renderVideos();
+      renderTools();
+    }
+
+    function renderNews() {
+      const el = document.getElementById("newsList");
+      const items = (curReport?.news_items || []).filter(it => {
+        if (curFilter === "all") return true;
+        if (curFilter === "local") return it.region === "local" || it.region === "mixed";
+        if (curFilter === "global") return it.region === "global" || it.region === "mixed";
+        return false;
+      });
+      el.innerHTML = items.map(it => {
+        const cls = it.impact_score >= 8 ? "s-hi" : (it.impact_score >= 6 ? "s-mid" : "s-lo");
+        const bs = (it.summary_bullets || []).map(b => `<li>${esc(b)}</li>`).join("");
+        const srcs = (it.sources || []).map(s => `<a class="src-a" href="${esc(s.url)}">${esc(s.source_name)}</a>`).join("");
+        return `<div class="card">
+          <div class="meta">
+            <span class="pill ${cls}">Etki: ${it.impact_score}/10</span>
+            <span class="pill tag">${esc(it.topic_tag)}</span>
+            <span class="date">${esc(it.published_at)}</span>
+          </div>
+          <h3>${esc(it.title_tr)}</h3>
+          <ul class="bullets">${bs}</ul>
+          <div class="why"><b>Neden Önemli?</b> ${esc(it.why_important)}</div>
+          <div class="srcs">${srcs}</div>
+        </div>`;
+      }).join("") || `<div class="card"><p class="sub">Haber bulunamadı.</p></div>`;
+    }
+
+    function renderVideos() {
+      const el = document.getElementById("videoList");
+      const vids = curReport?.video_items || [];
+      el.innerHTML = vids.map(v => {
+        const bs = (v.summary_bullets || []).map(b => `<li>${esc(b)}</li>`).join("");
+        return `<div class="card">
+          <div class="meta">
+            <span class="pill tag">${esc(v.channel_name)}</span>
+            <span class="pill s-lo">Süre: ${esc(v.duration_text)}</span>
+            <span class="date">${esc(v.published_at)}</span>
+          </div>
+          <h3>${esc(v.title_tr)}</h3>
+          <ul class="bullets">${bs}</ul>
+          <a class="watch" href="${esc(v.watch_url)}">Videoyu İzle &rarr;</a>
+        </div>`;
+      }).join("") || `<div class="card"><p class="sub">Video özeti bulunamadı.</p></div>`;
+    }
+
+    function renderTools() {
+      const tools = curReport?.new_tools || [];
+      const wrap = document.getElementById("toolsWrap");
+      if (!tools.length) { wrap.classList.add("hidden"); return; }
+      wrap.classList.remove("hidden");
+      document.getElementById("toolsBody").innerHTML = tools.map(t =>
+        `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.description)}</td><td>${esc(t.source)}</td></tr>`
+      ).join("");
+    }
+
+    function setTab(t) {
+      curTab = t;
+      document.getElementById("tabNews").classList.toggle("active", t === "news");
+      document.getElementById("tabVideos").classList.toggle("active", t === "videos");
+      document.getElementById("newsList").classList.toggle("hidden", t !== "news");
+      document.getElementById("videoList").classList.toggle("hidden", t !== "videos");
+    }
+
+    function setFilter(f, btn) {
+      curFilter = f;
+      document.querySelectorAll(".flt").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (f === "youtube") setTab("videos");
+      else { setTab("news"); renderNews(); }
+    }
+
+    function startGenerate() {
+      const btn = document.getElementById("genBtn");
+      btn.disabled = true;
+      btn.textContent = "Taranıyor ve Özetleniyor...";
+      const key = document.getElementById("apiKeyInput").value;
+      const model = document.getElementById("modelSelect").value;
+      AndroidBridge.generateReport(key, model);
+    }
+
+    window.onReportReady = function(payload) {
+      const btn = document.getElementById("genBtn");
+      btn.disabled = false;
+      btn.textContent = "Rapor Oluştur";
+      document.getElementById("apiKeyInput").value = "";
+      renderReport(payload.report);
+      renderWeeks(payload.weeks);
+    };
+
+    window.onReportError = function(msg) {
+      const btn = document.getElementById("genBtn");
+      btn.disabled = false;
+      btn.textContent = "Rapor Oluştur";
+      alert("Hata: " + msg);
+    };
+
+    function doExport(fmt) {
+      if (!curReport) return;
+      AndroidBridge.exportReport(curReport.week_key, fmt);
+    }
+
+    (function init() {
+      const st = JSON.parse(AndroidBridge.getInitialState());
+      document.getElementById("modelSelect").value = st.model || "gemini-3.5-flash-lite";
+      document.getElementById("keyStatus").textContent = st.api_key_set
+        ? ("Kayıtlı API Anahtarı: " + st.api_key_masked)
+        : "İlk kullanım için Gemini API anahtarınızı girin.";
+      renderWeeks(st.weeks || []);
+      if (st.report) renderReport(st.report);
+    })();
+  </script>
+</body>
+</html>
